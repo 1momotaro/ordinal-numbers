@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Ordinal Numbers Game (Call & Response + JP Toggle)</title>
+  <style>
+    :root { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+    body { margin: 0; background: #f7f7fb; color: #111; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 18px; }
+    header { display:flex; gap:12px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; }
+    h1 { margin: 0; font-size: 22px; }
+    .panel {
+      background: white; border-radius: 14px; padding: 14px;
+      box-shadow: 0 6px 18px rgba(0,0,0,.06);
+    }
+    .topbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    .pill { background:#eef2ff; padding:8px 10px; border-radius:999px; font-weight:700; }
+    button {
+      border: 0; border-radius: 12px; padding: 10px 12px;
+      background:#111; color:white; font-weight:900; cursor:pointer;
+    }
+    button.secondary { background:#e8e8ef; color:#111; }
+    button:disabled { opacity: .55; cursor:not-allowed; }
+    .question { font-size: 20px; margin: 0; }
+    .sub { margin: 6px 0 0; color:#444; }
+    .row {
+      display:flex; gap:12px; flex-wrap:wrap; justify-content:center;
+      margin-top: 14px;
+    }
+    .card {
+      width: 130px;
+      background:white; border-radius: 16px; padding: 12px;
+      box-shadow: 0 10px 22px rgba(0,0,0,.08);
+      border: 3px solid transparent;
+      display:flex; flex-direction:column; align-items:center; gap:8px;
+      user-select:none;
+      cursor:pointer;
+      transition: transform .08s ease, border-color .12s ease;
+    }
+    .card:active { transform: scale(.98); }
+    .emoji { font-size: 40px; }
+    .label { font-weight: 950; font-size: 18px; }
+    .pos { font-size: 13px; color:#555; font-weight:800; }
+    .good { border-color: #22c55e; }
+    .bad  { border-color: #ef4444; }
+
+    .footer {
+      display:flex; gap:10px; align-items:center; justify-content:space-between;
+      flex-wrap:wrap; margin-top: 14px;
+    }
+    .toast { min-height: 28px; font-weight: 950; }
+    .hint { color:#555; font-size: 13px; }
+    .small { font-size: 12px; color:#666; }
+
+    .select {
+      padding: 10px; border-radius: 12px; border: 1px solid #ddd; background: white;
+      font-weight: 900;
+    }
+
+    .phonics {
+      margin-top: 12px;
+      border-radius: 14px;
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      padding: 12px;
+      display:flex;
+      gap:12px;
+      flex-wrap:wrap;
+      align-items:flex-start;
+      justify-content:space-between;
+    }
+    .phonics strong { font-size: 15px; }
+    .phonics .box { min-width: 260px; flex: 1; }
+    .tag {
+      display:inline-block;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: #ffedd5;
+      font-weight: 950;
+      margin-right: 8px;
+    }
+    .tip { margin-top: 6px; color:#444; font-size: 13px; line-height: 1.35; }
+    .mouth { font-size: 13px; color:#333; margin-top: 6px; font-weight: 800; }
+
+    .practice {
+      margin-top: 12px;
+      border-radius: 14px;
+      background: #ecfeff;
+      border: 1px solid #a5f3fc;
+      padding: 12px;
+      display:flex;
+      gap:12px;
+      flex-wrap:wrap;
+      align-items:center;
+      justify-content:space-between;
+    }
+    .practiceTitle { font-weight: 950; }
+    .countdown {
+      font-weight: 950;
+      background: #0f172a;
+      color: #fff;
+      border-radius: 999px;
+      padding: 6px 12px;
+      min-width: 64px;
+      text-align:center;
+    }
+    .practiceBtns { display:flex; gap:8px; flex-wrap:wrap; }
+    .soundBtn { background: #0f172a; }
+    .langToggle { display:flex; gap:8px; align-items:center; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1 id="title">Ordinal Numbers: Click the Correct One</h1>
+        <div class="small" id="subtitle">1st, 2nd, 3rd… (phonics + Japanese support)</div>
+      </div>
+      <div class="topbar">
+        <div class="pill"><span id="scoreLabel">Score</span>: <span id="score">0</span></div>
+        <div class="pill"><span id="qLabel">Question</span>: <span id="qnum">1</span>/<span id="qtotal">10</span></div>
+
+        <select id="level" class="select" aria-label="Level">
+          <option value="5" selected>Level A (1st–5th)</option>
+          <option value="8">Level B (1st–8th)</option>
+          <option value="10">Level C (1st–10th)</option>
+        </select>
+
+        <div class="langToggle">
+          <select id="lang" class="select" aria-label="Language">
+            <option value="en" selected>EN</option>
+            <option value="ja">日本語</option>
+          </select>
+        </div>
+
+        <button id="newBtn" class="secondary">New Game</button>
+      </div>
+    </header>
+
+    <main class="panel" style="margin-top:14px;">
+      <p class="question" id="questionText">Loading…</p>
+      <p class="sub" id="instructionText">Click the correct card.</p>
+
+      <!-- 10-second Sound Practice -->
+      <div class="practice" id="practicePanel" aria-live="polite">
+        <div>
+          <div class="practiceTitle" id="practiceTitle">Sound Practice (10 seconds)</div>
+          <div class="small" id="practiceLine">Listen → your turn → listen again.</div>
+          <div class="small" id="autoLine" style="margin-top:4px; font-weight:800;"></div>
+          <div class="small" id="yourTurnLine" style="margin-top:4px; font-weight:900;"></div>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+          <div class="countdown" id="countdown">10</div>
+          <div class="practiceBtns">
+            <button id="btnTH" class="soundBtn">TH</button>
+            <button id="btnF" class="soundBtn">F</button>
+            <button id="btnS" class="soundBtn">S</button>
+            <button id="skipBtn" class="secondary">Skip</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="row" id="cards"></div>
+
+      <div class="phonics" aria-live="polite">
+        <div class="box">
+          <div><span class="tag" id="phonicsTag">Phonics Helper</span> <strong id="phonicsWord">—</strong></div>
+          <div class="tip" id="phonicsTip">—</div>
+          <div class="mouth" id="phonicsMouth">—</div>
+        </div>
+        <div class="box" style="text-align:right;">
+          <div class="small" id="speakerTip">Tip: press 🔊 to hear the word + sound cue.</div>
+        </div>
+      </div>
+
+      <div class="footer">
+        <div>
+          <div class="toast" id="toast"></div>
+          <div class="hint" id="hint"></div>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <button id="speakBtn" class="secondary">🔊 Read Question</button>
+          <button id="nextBtn" disabled>Next</button>
+        </div>
+      </div>
+    </main>
+
+    <p class="small" id="teacherTip" style="margin-top:12px;">
+      Teacher tip: This uses the device voice (Speech Synthesis). Works best in Chrome/Safari.
+    </p>
+  </div>
+
+<script>
+(() => {
+  const UI = {
+    en: {
+      title: "Ordinal Numbers: Click the Correct One",
+      subtitle: "1st, 2nd, 3rd… (phonics + Japanese support)",
+      score: "Score",
+      question: "Question",
+      newGame: "New Game",
+      clickCard: "Click the correct card.",
+      practiceTitle: "Sound Practice (10 seconds)",
+      practiceLine: "Listen → your turn → listen again.",
+      autoPrefix: "Auto-play:",
+      yourTurn: "Your turn! Say it!",
+      skip: "Skip",
+      phonicsTag: "Phonics Helper",
+      speakerTip: "Tip: press 🔊 to hear the word + sound cue.",
+      readQuestion: "🔊 Read Question",
+      next: "Next",
+      finished: "Finished!",
+      pressNew: "Press New Game to play again.",
+      correct: "✅ Correct!",
+      oops: "❌ Oops!",
+      notQuite: "Not quite. Try again next round.",
+      excellent: "🌟 Excellent!",
+      goodJob: "👍 Good job!",
+      keep: "💪 Keep practicing!",
+      teacherTip: "Teacher tip: This uses the device voice (Speech Synthesis). Works best in Chrome/Safari.",
+      soundPracticeLocked: "Sound practice time… cards will appear soon!"
+    },
+    ja: {
+      title: "順番（序数）ゲーム：正しいカードをクリック！",
+      subtitle: "1st, 2nd, 3rd…（フォニックス＋日本語サポート）",
+      score: "スコア",
+      question: "もんだい",
+      newGame: "はじめから",
+      clickCard: "正しいカードをクリックしよう。",
+      practiceTitle: "サウンド練習（10びょう）",
+      practiceLine: "聞く → 自分の番 → もう一度聞く。",
+      autoPrefix: "自動再生：",
+      yourTurn: "自分の番！言ってみよう！",
+      skip: "スキップ",
+      phonicsTag: "フォニックス",
+      speakerTip: "ヒント：🔊で「単語＋音のヒント」を聞けます。",
+      readQuestion: "🔊 もんだいを読む",
+      next: "つぎへ",
+      finished: "おわり！",
+      pressNew: "「はじめから」で、もう一度プレイできます。",
+      correct: "✅ せいかい！",
+      oops: "❌ ざんねん！",
+      notQuite: "ちがうよ。つぎのもんだいでがんばろう。",
+      excellent: "🌟 すごい！",
+      goodJob: "👍 よくできた！",
+      keep: "💪 つづけよう！",
+      teacherTip: "※端末の読み上げ機能（Speech Synthesis）を使います。Chrome/Safariがおすすめです。",
+      soundPracticeLocked: "サウンド練習中…もうすぐカードが出るよ！"
+    }
+  };
+
+  const ORDINALS = ["", "1st","2nd","3rd","4th","5th","6th","7th","8th","9th","10th","11th","12th","13th","14th","15th"];
+
+  const PHONICS = {
+    "1st": { word:"first",  cue_en:"Starts with /f/ like fish.",  cue_ja:"最初は /f/（fish の f）。",
+             mouth_en:"Mouth: top teeth touch bottom lip: fffff.", mouth_ja:"口：上の歯を下くちびるに当てて「f」(fffff)。" },
+    "2nd": { word:"second", cue_en:"Starts with /s/ like sun.",   cue_ja:"最初は /s/（sun の s）。",
+             mouth_en:"Mouth: smile a little: ssssss.",          mouth_ja:"口：少し笑って「s」(ssssss)。" },
+    "3rd": { word:"third",  cue_en:"TH sound /th/ like thumb.",  cue_ja:"TH /θ/（thumb の th）。",
+             mouth_en:"Mouth: tongue gently between teeth: thhhh.", mouth_ja:"口：舌を歯の間に軽く出して「th」(thhhh)。" },
+    "4th": { word:"fourth", cue_en:"Starts with /f/ like fish. TH at the end.", cue_ja:"最初は /f/。最後は TH。",
+             mouth_en:"Mouth: fffff… then thhhh (tongue between teeth).", mouth_ja:"口：fffff… 最後に th（舌を歯の間）。" },
+    "5th": { word:"fifth",  cue_en:"Starts with /f/. TH at the end.", cue_ja:"最初は /f/。最後は TH。",
+             mouth_en:"Mouth: fffff… then thhhh.", mouth_ja:"口：fffff… 最後に thhhh。" },
+    "6th": { word:"sixth",  cue_en:"Starts with /s/. Ends with TH.", cue_ja:"最初は /s/。最後は TH。",
+             mouth_en:"Mouth: sss… then thhhh.", mouth_ja:"口：sss… 最後に thhhh。" },
+    "7th": { word:"seventh",cue_en:"Starts with /s/. TH at the end.", cue_ja:"最初は /s/。最後は TH。",
+             mouth_en:"Mouth: sss… then thhhh.", mouth_ja:"口：sss… 最後に thhhh。" },
+    "8th": { word:"eighth", cue_en:"Starts with long A: 'ay'. TH at the end.", cue_ja:"最初は「エイ」(ay)。最後は TH。",
+             mouth_en:"Mouth: say 'ay'… then thhhh.", mouth_ja:"口：「エイ」… 最後に thhhh。" },
+    "9th": { word:"ninth",  cue_en:"Starts with /n/. TH at the end.", cue_ja:"最初は /n/。最後は TH。",
+             mouth_en:"Mouth: nnn… then thhhh.", mouth_ja:"口：nnn… 最後に thhhh（舌を歯の間）。" },
+    "10th":{ word:"tenth",  cue_en:"Starts with /t/. TH at the end.", cue_ja:"最初は /t/。最後は TH。",
+             mouth_en:"Mouth: t… then thhhh.", mouth_ja:"口：t… 最後に thhhh。" }
+  };
+
+  const SOUND_DRILLS = {
+    TH: { en:"TH. thhhh… thumb… third.",  ja:"TH。thhhh… thumb… third。舌を歯の間に軽く出そう。" },
+    F:  { en:"F. fffff… fish… first.",    ja:"F。fffff… fish… first。上の歯を下くちびるに。" },
+    S:  { en:"S. sssss… sun… second.",    ja:"S。sssss… sun… second。少し笑って s。" }
+  };
+
+  function drillForOrdinal(ord) {
+    if (!ord) return "TH";
+    if (ord === "1st") return "F";
+    if (ord === "2nd") return "S";
+    return "TH";
+  }
+
+  const EMOJIS = ["🐶","🐱","🐰","🦊","🐻","🐼","🐵","🐸","🦁","🐯","🐷","🐮"];
+
+  const state = {
+    score: 0,
+    qnum: 1,
+    qtotal: 10,
+    maxN: 5,
+    answerIndex: null,
+    locked: false,
+    currentOrdinal: null,
+    lang: "en",
+    practiceSeconds: 10,
+    practiceTimer: null,
+    practiceRemaining: 10,
+    practiceActive: true,
+    _animalsForRound: []
+  };
+
+  const scoreEl = document.getElementById("score");
+  const qnumEl  = document.getElementById("qnum");
+  const qtotalEl= document.getElementById("qtotal");
+  const questionText = document.getElementById("questionText");
+  const instructionText = document.getElementById("instructionText");
+  const cardsEl = document.getElementById("cards");
+  const toastEl = document.getElementById("toast");
+  const hintEl  = document.getElementById("hint");
+  const nextBtn = document.getElementById("nextBtn");
+  const newBtn  = document.getElementById("newBtn");
+  const levelSel= document.getElementById("level");
+  const langSel = document.getElementById("lang");
+  const speakBtn= document.getElementById("speakBtn");
+
+  const phonicsWord = document.getElementById("phonicsWord");
+  const phonicsTip  = document.getElementById("phonicsTip");
+  const phonicsMouth= document.getElementById("phonicsMouth");
+
+  const titleEl = document.getElementById("title");
+  const subtitleEl = document.getElementById("subtitle");
+  const scoreLabel = document.getElementById("scoreLabel");
+  const qLabel = document.getElementById("qLabel");
+  const phonicsTag = document.getElementById("phonicsTag");
+  const speakerTip = document.getElementById("speakerTip");
+  const teacherTip = document.getElementById("teacherTip");
+
+  const practiceTitle = document.getElementById("practiceTitle");
+  const practiceLine  = document.getElementById("practiceLine");
+  const autoLine      = document.getElementById("autoLine");
+  const yourTurnLine  = document.getElementById("yourTurnLine");
+  const countdownEl   = document.getElementById("countdown");
+  const btnTH = document.getElementById("btnTH");
+  const btnF  = document.getElementById("btnF");
+  const btnS  = document.getElementById("btnS");
+  const skipBtn = document.getElementById("skipBtn");
+
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function pickUniqueEmojis(n) {
+    const pool = shuffle([...EMOJIS]);
+    return pool.slice(0, n);
+  }
+
+  function speak(text) {
+    if (!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US";
+    u.rate = 0.92;
+    u.pitch = 1.05;
+    window.speechSynthesis.speak(u);
+  }
+
+  function t(key) { return UI[state.lang][key]; }
+
+  function updatePhonicsPanel(ordinal) {
+    const p = PHONICS[ordinal] || null;
+    if (!p) return;
+    phonicsWord.textContent = `${ordinal} = ${p.word}`;
+    phonicsTip.textContent = (state.lang === "ja") ? `音のヒント：${p.cue_ja}` : `Sound cue: ${p.cue_en}`;
+    phonicsMouth.textContent = (state.lang === "ja") ? p.mouth_ja : p.mouth_en;
+  }
+
+  function readWordTwice() {
+    const ord = state.currentOrdinal;
+    const p = PHONICS[ord];
+    if (p) speak(`${p.word}. ${p.word}.`);
+  }
+
+  function setToast(msg, kind = "") {
+    toastEl.textContent = msg;
+    toastEl.style.color = kind === "good" ? "#15803d" : kind === "bad" ? "#b91c1c" : "#111";
+  }
+
+  function clearFeedback() {
+    setToast("");
+    hintEl.textContent = "";
+  }
+
+  function renderCards(animals) {
+    cardsEl.innerHTML = "";
+    animals.forEach((emoji, idx) => {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.setAttribute("role", "button");
+      card.setAttribute("tabindex", "0");
+      card.innerHTML = `
+        <div class="emoji">${emoji}</div>
+        <div class="label">${idx+1}</div>
+        <div class="pos">${ORDINALS[idx+1]}</div>
+      `;
+      const choose = () => handleChoice(card, idx);
+      card.addEventListener("click", choose);
+      card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(); }
+      });
+      cardsEl.appendChild(card);
+    });
+  }
+
+  function stopPracticeTimer() {
+    if (state.practiceTimer) { clearInterval(state.practiceTimer); state.practiceTimer = null; }
+  }
+
+  function setPracticeEnabled(enabled) {
+    btnTH.disabled = !enabled;
+    btnF.disabled  = !enabled;
+    btnS.disabled  = !enabled;
+    skipBtn.disabled = !enabled;
+  }
+
+  function drillSound(kind) {
+    hintEl.textContent = (state.lang === "ja") ? SOUND_DRILLS[kind].ja : SOUND_DRILLS[kind].en;
+    speak(SOUND_DRILLS[kind].en);
+  }
+
+  function updateAutoLine() {
+    if (!state.currentOrdinal) { autoLine.textContent = ""; return; }
+    const kind = drillForOrdinal(state.currentOrdinal);
+    autoLine.textContent = `${t("autoPrefix")} ${kind}`;
+  }
+
+  function runCallAndResponse() {
+    yourTurnLine.textContent = "";
+    const kind = drillForOrdinal(state.currentOrdinal);
+
+    setTimeout(() => {
+      drillSound(kind);
+
+      setTimeout(() => {
+        yourTurnLine.textContent = t("yourTurn");
+
+        setTimeout(() => {
+          yourTurnLine.textContent = "";
+          readWordTwice();
+        }, 2000);
+
+      }, 900);
+
+    }, 150);
+  }
+
+  function startSoundPractice() {
+    state.practiceActive = true;
+    state.practiceRemaining = state.practiceSeconds;
+    countdownEl.textContent = String(state.practiceRemaining);
+
+    cardsEl.innerHTML = "";
+    nextBtn.disabled = true;
+    state.locked = true;
+    setPracticeEnabled(true);
+
+    updateAutoLine();
+    runCallAndResponse();
+
+    stopPracticeTimer();
+    state.practiceTimer = setInterval(() => {
+      state.practiceRemaining -= 1;
+      countdownEl.textContent = String(state.practiceRemaining);
+      if (state.practiceRemaining <= 0) { stopPracticeTimer(); endSoundPractice(); }
+    }, 1000);
+  }
+
+  function endSoundPractice() {
+    state.practiceActive = false;
+    setPracticeEnabled(false);
+    yourTurnLine.textContent = "";
+    state.locked = false;
+    renderCards(state._animalsForRound);
+    countdownEl.textContent = "✓";
+  }
+
+  function renderRound() {
+    clearFeedback();
+
+    const n = state.maxN;
+    const targetPos = Math.floor(Math.random() * n) + 1;
+    state.answerIndex = targetPos - 1;
+
+    const ord = ORDINALS[targetPos];
+    state.currentOrdinal = ord;
+
+    const animals = pickUniqueEmojis(n);
+    state._animalsForRound = animals;
+
+    qnumEl.textContent = state.qnum;
+    scoreEl.textContent = state.score;
+
+    const word = PHONICS[ord]?.word || ord;
+    questionText.textContent = (state.lang === "ja")
+      ? `どれが ${ord}？（${word}）`
+      : `Which is ${ord}? (${word})`;
+
+    instructionText.textContent = (state.lang === "ja")
+      ? `ならびの中で ${ord} のどうぶつをクリックしよう。`
+      : `Click the ${ord} animal in the line.`;
+
+    updatePhonicsPanel(ord);
+    startSoundPractice();
+  }
+
+  function handleChoice(cardEl, idx) {
+    if (state.locked) { hintEl.textContent = t("soundPracticeLocked"); return; }
+    state.locked = true;
+
+    const cards = [...document.querySelectorAll(".card")];
+    const correct = state.answerIndex;
+    cards[correct].classList.add("good");
+
+    const ord = state.currentOrdinal;
+    const w = PHONICS[ord]?.word || ord;
+
+    if (idx === correct) {
+      cardEl.classList.add("good");
+      state.score += 1;
+      setToast(t("correct"), "good");
+      hintEl.textContent = (state.lang === "ja")
+        ? `せいかい！ ${ord} は「${correct+1}ばんめ」。(${w})`
+        : `Yes — the ${ord} one is number ${correct+1}. (“${w}”)`;
+      speak("Correct!");
+    } else {
+      cardEl.classList.add("bad");
+      setToast(t("oops"), "bad");
+      hintEl.textContent = (state.lang === "ja")
+        ? `正しいのは ${ord}（${correct+1}ばんめ）。(${w})`
+        : `The correct one was the ${ord} card (number ${correct+1}). (“${w}”)`;
+      speak(t("notQuite"));
+    }
+
+    scoreEl.textContent = state.score;
+    nextBtn.disabled = false;
+  }
+
+  function nextRound() {
+    if (state.qnum >= state.qtotal) return endGame();
+    state.qnum += 1;
+    renderRound();
+  }
+
+  function endGame() {
+    stopPracticeTimer();
+    state.practiceActive = false;
+    setPracticeEnabled(false);
+    countdownEl.textContent = "✓";
+    autoLine.textContent = "";
+    yourTurnLine.textContent = "";
+    cardsEl.innerHTML = "";
+
+    const pct = Math.round((state.score / state.qtotal) * 100);
+    questionText.textContent = (state.lang === "ja")
+      ? `${t("finished")} スコア：${state.score}/${state.qtotal}（${pct}%）`
+      : `${t("finished")} Score: ${state.score}/${state.qtotal} (${pct}%)`;
+    instructionText.textContent = t("pressNew");
+    nextBtn.disabled = true;
+
+    setToast(pct >= 80 ? t("excellent") : pct >= 50 ? t("goodJob") : t("keep"));
+    speak(`Finished. Your score is ${state.score} out of ${state.qtotal}.`);
+  }
+
+  function applyLanguage() {
+    titleEl.textContent = t("title");
+    subtitleEl.textContent = t("subtitle");
+    scoreLabel.textContent = t("score");
+    qLabel.textContent = t("question");
+    newBtn.textContent = t("newGame");
+    practiceTitle.textContent = t("practiceTitle");
+    practiceLine.textContent = t("practiceLine");
+    phonicsTag.textContent = t("phonicsTag");
+    speakerTip.textContent = t("speakerTip");
+    speakBtn.textContent = t("readQuestion");
+    nextBtn.textContent = t("next");
+    teacherTip.textContent = t("teacherTip");
+    skipBtn.textContent = t("skip");
+    updateAutoLine();
+    if (state.currentOrdinal) updatePhonicsPanel(state.currentOrdinal);
+  }
+
+  function newGame() {
+    stopPracticeTimer();
+    state.score = 0;
+    state.qnum = 1;
+    state.maxN = parseInt(levelSel.value, 10);
+    qtotalEl.textContent = state.qtotal;
+    nextBtn.disabled = true;
+    renderRound();
+  }
+
+  nextBtn.addEventListener("click", nextRound);
+  newBtn.addEventListener("click", newGame);
+  levelSel.addEventListener("change", newGame);
+
+  langSel.addEventListener("change", () => {
+    state.lang = langSel.value;
+    applyLanguage();
+    if (state.currentOrdinal) {
+      const ord = state.currentOrdinal;
+      const word = PHONICS[ord]?.word || ord;
+      questionText.textContent = (state.lang === "ja")
+        ? `どれが ${ord}？（${word}）`
+        : `Which is ${ord}? (${word})`;
+      instructionText.textContent = (state.lang === "ja")
+        ? `ならびの中で ${ord} のどうぶつをクリックしよう。`
+        : `Click the ${ord} animal in the line.`;
+      updatePhonicsPanel(ord);
+      updateAutoLine();
+    }
+  });
+
+  speakBtn.addEventListener("click", readWordTwice);
+  btnTH.addEventListener("click", () => drillSound("TH"));
+  btnF.addEventListener("click", () => drillSound("F"));
+  btnS.addEventListener("click", () => drillSound("S"));
+  skipBtn.addEventListener("click", () => { stopPracticeTimer(); endSoundPractice(); });
+
+  applyLanguage();
+  newGame();
+})();
+</script>
+</body>
+</html>
+
